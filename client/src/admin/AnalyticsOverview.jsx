@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import API from "../services/api";
 
 const AnalyticsOverview = () => {
   const [stats, setStats] = useState({
     totalUsers: 0,
     totalCampaigns: 0,
     totalDonations: 0,
+    verifiedCampaigns: 0,
+    completedCampaigns: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13,20 +15,15 @@ const AnalyticsOverview = () => {
   useEffect(() => {
     const fetchAnalytics = async () => {
       setLoading(true);
-      const token = localStorage.getItem("token"); 
 
-      if (!token) {
+      if (!localStorage.getItem("token")) {
         setError("No token found. Please log in.");
         setLoading(false);
         return;
       }
 
       try {
-        const res = await axios.get("/api/admin/analytics", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const res = await API.get("/admin/analytics");
         setStats(res.data);
         setError("");
       } catch (err) {
@@ -71,7 +68,15 @@ const AnalyticsOverview = () => {
             </div>
             <div className="bg-gray-300 text-blue-900 p-4 rounded-lg shadow">
               <h3 className="text-lg font-medium">Total Donations (₹)</h3>
-              <p className="text-2xl font-bold">{stats.totalDonations}</p>
+              <p className="text-2xl font-bold">{Number(stats.totalDonations).toLocaleString("en-IN")}</p>
+            </div>
+            <div className="bg-green-100 text-green-900 p-4 rounded-lg shadow">
+              <h3 className="text-lg font-medium">✅ Verified Campaigns</h3>
+              <p className="text-2xl font-bold">{stats.verifiedCampaigns}</p>
+            </div>
+            <div className="bg-blue-100 text-blue-900 p-4 rounded-lg shadow">
+              <h3 className="text-lg font-medium">🎉 Target Achieved</h3>
+              <p className="text-2xl font-bold">{stats.completedCampaigns}</p>
             </div>
           </div>
         </>

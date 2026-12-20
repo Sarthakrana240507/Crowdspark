@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import API from "../services/api";
 
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
@@ -8,20 +8,15 @@ const UserManagement = () => {
 
   const fetchUsers = () => {
     setLoading(true);
-    const token = localStorage.getItem("token");
 
-    if (!token) {
+    if (!localStorage.getItem("token")) {
       setError("No token found. Please log in.");
       setLoading(false);
       return;
     }
 
-    axios
-      .get("/api/admin/users", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
+    API
+      .get("/admin/users")
       .then((res) => {
         setUsers(res.data);
         setError("");
@@ -39,19 +34,8 @@ const UserManagement = () => {
     const confirmDelete = window.confirm("Are you sure you want to delete this user?");
     if (!confirmDelete) return;
 
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      alert("No token found. Please log in.");
-      return;
-    }
-
-    axios
-      .delete(`/api/admin/users/${id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
+    API
+      .delete(`/admin/users/${id}`)
       .then(() => fetchUsers())
       .catch((err) => {
         console.error("User deletion error:", err);
@@ -59,9 +43,21 @@ const UserManagement = () => {
       });
   };
 
+  const unlockUser = (id) => {
+    API
+      .patch(`/admin/users/${id}/unlock`, {})
+      .then(() => fetchUsers())
+      .catch((err) => {
+        console.error("User unlock error:", err);
+        alert("Failed to unlock user.");
+      });
+  };
+
   useEffect(() => {
     fetchUsers();
   }, []);
+
+  const isLocked = (u) => u.lockUntil && new Date(u.lockUntil) > new Date();
 
   return (
     <div>
@@ -80,6 +76,7 @@ const UserManagement = () => {
               <th className="p-2 border-b">Name</th>
               <th className="p-2 border-b">Email</th>
               <th className="p-2 border-b">Role</th>
+              <th className="p-2 border-b">Login Status</th>
               <th className="p-2 border-b">Action</th>
             </tr>
           </thead>
@@ -90,9 +87,26 @@ const UserManagement = () => {
                 <td className="p-2">{u.email}</td>
                 <td className="p-2 capitalize">{u.role}</td>
                 <td className="p-2">
+                  {isLocked(u) ? (
+                    <span className="text-red-600 text-sm font-medium">
+                      🔒 Locked until {new Date(u.lockUntil).toLocaleTimeString()}
+                    </span>
+                  ) : (
+                    <span className="text-green-600 text-sm">Active</span>
+                  )}
+                </td>
+                <td className="p-2 space-x-2">
+                  {isLocked(u) && (
+                    <button
+                      onClick={() => unlockUser(u._id)}
+                      className="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600 text-sm"
+                    >
+                      Unlock
+                    </button>
+                  )}
                   <button
                     onClick={() => deleteUser(u._id)}
-                    className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
+                    className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 text-sm"
                   >
                     Delete
                   </button>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import API from "../services/api";
 import { toast } from "react-toastify";
 import { useAuth } from "../context/AuthContext";
 
@@ -19,7 +19,7 @@ const LoginPage = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
-      const res = await axios.post("http://localhost:5000/api/auth/login", {
+      const res = await API.post("/auth/login", {
         email,
         password,
       });
@@ -30,7 +30,22 @@ const LoginPage = () => {
       toast.success("✅ Login successful!");
       navigate("/"); 
     } catch (err) {
-      toast.error("❌ Invalid email or password");
+      const data = err.response?.data;
+
+      if (err.response?.status === 423 && data?.locked) {
+        toast.error(
+          `🔒 Too many failed login attempts. Your account has been temporarily locked. Please try again after ${data.remainingMinutes} minute${data.remainingMinutes === 1 ? "" : "s"}.`,
+          { autoClose: 6000 }
+        );
+        return;
+      }
+
+      if (data?.attemptsLeft !== undefined) {
+        toast.error(`❌ ${data.message}`);
+        return;
+      }
+
+      toast.error(data?.message || "❌ Invalid email or password");
     }
   };
 

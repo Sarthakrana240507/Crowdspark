@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import API from "../services/api";
 import { Link } from "react-router-dom";
+import VerificationBadge from "../components/VerificationBadge";
+import StatusBadge from "../components/StatusBadge";
+import ProgressDisplay from "../components/ProgressDisplay";
 
 const OwnerDashboard = () => {
   const [campaigns, setCampaigns] = useState([]);
@@ -8,9 +11,12 @@ const OwnerDashboard = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    console.log("OwnerDashboard mounted!");
-    const user = JSON.parse(localStorage.getItem("user"));
-    const token = localStorage.getItem("token");
+    let user = null;
+    try {
+      user = JSON.parse(localStorage.getItem("user"));
+    } catch {
+      user = null;
+    }
 
     if (!user) {
       setError("No user found.");
@@ -18,14 +24,9 @@ const OwnerDashboard = () => {
       return;
     }
 
-    axios
-      .get(`/api/campaigns/user/${user.id}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
+    API
+      .get(`/campaigns/user/${user.id}`)
       .then((res) => {
-        console.log("API response:", res.data);
         setCampaigns(res.data);
         setLoading(false);
       })
@@ -61,10 +62,18 @@ const OwnerDashboard = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
           {campaigns.map((c) => (
-            <div key={c._id} className="border p-4 rounded shadow">
-              <h3 className="text-xl font-semibold">{c.title}</h3>
-              <p>{c.description?.slice(0, 100)}...</p>
-              <Link to={`/campaigns/${c._id}`} className="text-blue-500 underline mt-2 inline-block">
+            <div key={c._id} className="border p-4 rounded-lg shadow bg-white">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <h3 className="text-xl font-semibold">{c.title}</h3>
+                <StatusBadge status={c.status} />
+              </div>
+              <p className="text-xs font-mono text-gray-400 mb-2">{c.campaignId}</p>
+              <VerificationBadge status={c.verificationStatus} />
+              <p className="mt-2 text-sm text-gray-600">{c.description?.slice(0, 100)}...</p>
+              <div className="mt-3">
+                <ProgressDisplay raisedAmount={c.raisedAmount} goalAmount={c.goalAmount} compact />
+              </div>
+              <Link to={`/campaigns/${c._id}`} className="text-blue-500 underline mt-3 inline-block text-sm">
                 View
               </Link>
             </div>

@@ -49,22 +49,13 @@ const MockPaymentPage = () => {
     }
 
     try {
-      const token = localStorage.getItem("token");
-
-      await API.post(
-        `/campaigns/${campaignId}/donate`,
-        { amount },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      await API.post(`/campaigns/${campaignId}/donate`, { amount });
 
       navigate("/thankyou");
     } catch (error) {
       console.error("Donation failed:", error);
-      alert("Payment failed. Please try again.");
+      const message = error.response?.data?.error || error.response?.data?.message;
+      alert(message || "Payment failed. Please try again.");
     }
   };
 

@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const auth = require("../middleware/auth");
+const verifyRole = require("../middleware/verifyRole");
 
 const {
   createCampaign,
@@ -9,19 +10,14 @@ const {
   donateToCampaign,
   getCampaignsByUser,
   getDonationsByUser,
-  getAllCampaignsForAdmin,
-  approveCampaign,
 } = require("../controllers/campaignController");
 
-router.get("/", getCampaigns);                            
+router.get("/", getCampaigns);                            // supports ?sort=...
 router.get("/user/:userId", getCampaignsByUser);          
 router.get("/donations/:userId", getDonationsByUser);     
 
-router.post("/", auth, createCampaign);                   
+router.post("/", auth, verifyRole(["owner", "admin"]), createCampaign);
 router.post("/:id/donate", auth, donateToCampaign);       
-
-router.get("/admin/campaigns", auth, auth.isAdmin, getAllCampaignsForAdmin);
-router.patch("/admin/campaigns/:id/approve", auth, auth.isAdmin, approveCampaign);
 
 router.get("/:id", getCampaignById);                     
 

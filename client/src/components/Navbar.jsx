@@ -32,6 +32,9 @@ const Navbar = () => {
           <Link to="/explore" className="hover:text-gray-300">
             Explore
           </Link>
+          <Link to="/contact" className="hover:text-gray-300">
+            Contact
+          </Link>
 
           {user?.role === "owner" && (
             <Link to="/create" className="hover:text-gray-300">

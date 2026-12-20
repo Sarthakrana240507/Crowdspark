@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import AnalyticsOverview from "../admin/AnalyticsOverview";
 import CampaignModeration from "../admin/CampaignModeration";
 import UserManagement from "../admin/UserManagement";
+import ContactQueries from "../admin/ContactQueries";
 
 const AdminDashboard = () => {
   const [section, setSection] = useState("analytics");
@@ -14,6 +15,8 @@ const AdminDashboard = () => {
         return <CampaignModeration />;
       case "users":
         return <UserManagement />;
+      case "contact":
+        return <ContactQueries />;
       default:
         return <p>Unknown section</p>;
     }
@@ -49,6 +52,15 @@ const AdminDashboard = () => {
           }`}
         >
           👥 Users
+        </button>
+
+        <button
+          onClick={() => setSection("contact")}
+          className={`block w-full text-left px-4 py-2 rounded ${
+            section === "contact" ? "bg-gray-600" : "hover:bg-gray-700"
+          }`}
+        >
+          ✉️ Contact Queries
         </button>
       </aside>
 

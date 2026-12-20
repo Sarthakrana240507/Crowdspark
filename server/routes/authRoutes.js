@@ -4,6 +4,9 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 
+const MAX_FAILED_ATTEMPTS = 3;
+const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+
 //POST /api/auth/register
 router.post("/register", async (req, res) => {
   try {
@@ -39,35 +42,73 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
-    console.log("📩 Login attempt for:", email);
 
-    // Check if user exists
     const user = await User.findOne({ email });
     if (!user) {
-      console.log("❌ No user found for:", email);
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    console.log("🔐 Hashed password from DB:", user.password);
-    console.log("🔓 Input password:", password);
+    // If a lock is active, check whether it has expired yet.
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      const remainingMs = user.lockUntil.getTime() - Date.now();
+      const remainingMinutes = Math.ceil(remainingMs / 60000);
 
-    // Check password match
+      return res.status(423).json({
+        message:
+          "Too many failed login attempts. Your account has been temporarily locked. Please try again after 15 minutes.",
+        locked: true,
+        remainingMinutes,
+        lockUntil: user.lockUntil,
+      });
+    }
+
+    // Lock has expired (or never existed) — make sure the counter is reset
+    // before evaluating this attempt.
+    if (user.lockUntil && user.lockUntil <= new Date()) {
+      user.failedAttempts = 0;
+      user.lockUntil = null;
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
-    console.log("🔍 Password match result:", isMatch);
 
     if (!isMatch) {
-      console.log("❌ Password mismatch");
-      return res.status(401).json({ message: "Invalid email or password" });
+      user.failedAttempts = (user.failedAttempts || 0) + 1;
+
+      let lockedNow = false;
+      if (user.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+        user.lockUntil = new Date(Date.now() + LOCK_DURATION_MS);
+        lockedNow = true;
+      }
+
+      await user.save();
+
+      if (lockedNow) {
+        return res.status(423).json({
+          message:
+            "Too many failed login attempts. Your account has been temporarily locked. Please try again after 15 minutes.",
+          locked: true,
+          remainingMinutes: 15,
+          lockUntil: user.lockUntil,
+        });
+      }
+
+      const attemptsLeft = MAX_FAILED_ATTEMPTS - user.failedAttempts;
+      return res.status(401).json({
+        message: `Invalid email or password. ${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} remaining before your account is locked.`,
+        attemptsLeft,
+      });
     }
 
-    // Generate JWT token
+    // Successful login — reset the failed-attempt counter.
+    user.failedAttempts = 0;
+    user.lockUntil = null;
+    await user.save();
+
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
-
-    console.log("✅ Login successful for:", email);
 
     res.json({
       token,

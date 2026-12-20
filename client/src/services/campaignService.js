@@ -1,38 +1,30 @@
-import axios from "axios";
+import API from "./api";
 
-const API = axios.create({
-  baseURL: "http://localhost:5000/api",
-});
-
-const getAuthConfig = () => {
-  const token = localStorage.getItem("token");
-  return token
-    ? {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    : {};
-};
-
-export const fetchCampaigns = () => API.get("/campaigns");
+export const fetchCampaigns = (sort) =>
+  API.get("/campaigns", { params: sort ? { sort } : {} });
 
 export const fetchCampaignById = (id) => API.get(`/campaigns/${id}`);
 
-export const createCampaign = (data) =>
-  API.post("/campaigns", data, getAuthConfig());
+export const createCampaign = (data) => API.post("/campaigns", data);
 
-export const donateToCampaign = async (campaignId, amount) => {
-  const token = localStorage.getItem("token");
-  return axios.post(
-    `http://localhost:5000/api/campaigns/${campaignId}/donate`,
-    { amount },
-    token ? { headers: { Authorization: `Bearer ${token}` } } : {}
-  );
-};
+export const donateToCampaign = (campaignId, amount) =>
+  API.post(`/campaigns/${campaignId}/donate`, { amount });
 
-export const fetchAllCampaignsForAdmin = () =>
-  API.get("/campaigns/admin/campaigns", getAuthConfig());
+// --- Admin ---
 
-export const approveCampaign = (id) =>
-  API.patch(`/campaigns/admin/campaigns/${id}/approve`, {}, getAuthConfig());
+export const fetchAdminCampaigns = (params = {}) =>
+  API.get("/admin/campaigns", { params });
+
+export const approveCampaignAdmin = (id) =>
+  API.patch(`/admin/campaigns/${id}/approve`, {});
+
+export const rejectCampaignAdmin = (id) =>
+  API.patch(`/admin/campaigns/${id}/reject`, {});
+
+export const verifyCampaignAdmin = (id) =>
+  API.patch(`/admin/campaigns/${id}/verify`, {});
+
+export const setVerificationStatusAdmin = (id, verificationStatus) =>
+  API.patch(`/admin/campaigns/${id}/verification-status`, { verificationStatus });
+
+export const deleteCampaignAdmin = (id) => API.delete(`/admin/campaigns/${id}`);

@@ -2,6 +2,11 @@ const mongoose = require("mongoose");
 
 const CampaignSchema = new mongoose.Schema(
   {
+    campaignId: {
+      type: String,
+      unique: true,
+      immutable: true, // cannot be edited once set
+    },
     title: {
       type: String,
       required: [true, "Campaign title is required"],
@@ -41,20 +46,79 @@ const CampaignSchema = new mongoose.Schema(
       required: [true, "Campaign creator (createdBy) is required"],
     },
 
+    // Admin publish/moderation workflow (controls whether campaign is public)
     isApproved: {
       type: Boolean,
       default: false,
     },
-    status: {
+    approvalStatus: {
       type: String,
       enum: ["pending", "approved", "rejected"],
       default: "pending",
+    },
+
+    // Trust / verification system (independent of publish approval)
+    verificationStatus: {
+      type: String,
+      enum: ["verified", "under_verification", "not_verified"],
+      default: "not_verified",
+    },
+    verifiedAt: {
+      type: Date,
+      default: null,
+    },
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    // Computed lifecycle/display status
+    status: {
+      type: String,
+      enum: ["pending", "active", "completed", "expired", "rejected"],
+      default: "pending",
+    },
+    isCompleted: {
+      type: Boolean,
+      default: false,
+    },
+    completedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
     timestamps: true,
   }
 );
+
+// Work out the campaign's lifecycle status from its current data.
+CampaignSchema.methods.computeStatus = function () {
+  if (this.approvalStatus === "rejected") return "rejected";
+  if (this.raisedAmount >= this.goalAmount) return "completed";
+  if (this.deadline && new Date(this.deadline) < new Date()) return "expired";
+  if (!this.isApproved) return "pending";
+  return "active";
+};
+
+// Keep status/isCompleted/completedAt in sync on every save.
+CampaignSchema.pre("save", function (next) {
+  const nextStatus = this.computeStatus();
+  const wasCompleted = this.isCompleted;
+
+  this.status = nextStatus;
+  this.isCompleted = nextStatus === "completed";
+
+  if (this.isCompleted && !wasCompleted) {
+    this.completedAt = new Date();
+  }
+  if (!this.isCompleted) {
+    this.completedAt = null;
+  }
+
+  next();
+});
 
 CampaignSchema.post("save", function (error, doc, next) {
   if (error.name === "ValidationError") {
